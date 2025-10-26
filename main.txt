@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+
+void main() => runApp(const MaterialApp(home: MediaPage()));
+
+class MediaPage extends StatefulWidget {
+  const MediaPage({super.key});
+
+  @override
+  State<MediaPage> createState() => _MediaPageState();
+}
+
+class _MediaPageState extends State<MediaPage> {
+  late VideoPlayerController _localVideoController;
+  late VideoPlayerController _networkVideoController;
+  bool _isLocalReady = false;
+  bool _isNetworkReady = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Video dari asset lokal
+    _localVideoController = VideoPlayerController.asset('assets/videos/sample_video.mp4')
+      ..initialize().then((_) {
+        setState(() => _isLocalReady = true);
+      });
+
+    // Video dari jaringan
+    _networkVideoController = VideoPlayerController.networkUrl(
+      Uri.parse('https://www.shutterstock.com/shutterstock/videos/3794632155/preview/stock-footage-gray-cat-relaxing-grooming-while-showing-off.mp4'),
+    )..initialize().then((_) {
+        setState(() => _isNetworkReady = true);
+      });
+
+    _localVideoController.setLooping(true);
+    _networkVideoController.setLooping(true);
+  }
+
+  @override
+  void dispose() {
+    _localVideoController.dispose();
+    _networkVideoController.dispose();
+    super.dispose();
+  }
+
+  Widget buildVideoPlayer(VideoPlayerController controller, bool isReady, String label) {
+    return Column(
+      children: [
+        Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        if (!isReady)
+          const CircularProgressIndicator()
+        else
+          AspectRatio(
+            aspectRatio: controller.value.aspectRatio,
+            child: VideoPlayer(controller),
+          ),
+        const SizedBox(height: 8),
+        if (isReady)
+          ElevatedButton.icon(
+            onPressed: () {
+              setState(() {
+                controller.value.isPlaying ? controller.pause() : controller.play();
+              });
+            },
+            icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
+            label: Text(controller.value.isPlaying ? 'Pause' : 'Play'),
+          ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Media Lokal & Online')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const Text(' Gambar Lokal', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Image.asset('assets/images/my_image.jpg', width: 250, height: 150, fit: BoxFit.cover),
+            const SizedBox(height: 24),
+
+            const Text(' Gambar dari URL', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Image.network(
+              'https://plus.unsplash.com/premium_photo-1683865776032-07bf70b0add1?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MXx8dXJsfGVufDB8fDB8fHww&auto=format&fit=crop&q=60&w=500',
+              width: 250,
+              height: 150,
+              fit: BoxFit.cover,
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                return const CircularProgressIndicator();
+              },
+              errorBuilder: (context, error, stackTrace) => const Icon(Icons.error, color: Colors.red),
+            ),
+            const SizedBox(height: 24),
+
+            buildVideoPlayer(_localVideoController, _isLocalReady, ' Video Lokal'),
+            buildVideoPlayer(_networkVideoController, _isNetworkReady, ' Video dari URL'),
+          ],
+        ),
+      ),
+    );
+  }
+}
